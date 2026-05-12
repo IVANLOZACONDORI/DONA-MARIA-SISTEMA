@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: dona_maria_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: dona_maria_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/1_schema.sql
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/2_seed.sql
+  api:
+    image: node:20
+    container_name: dona_maria_api
+    working_dir: /app/backend
+    command: sh -c "npm install && npm start"
+    ports:
+      - "4000:4000"
+    volumes:
+      - .:/app
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/dona_maria_db
+      JWT_SECRET: cambiar_esta_clave_en_produccion
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:4000}
+    depends_on:
+      - postgres
+
+  web:
+    image: nginx:alpine
+    container_name: dona_maria_web
+    ports:
+      - "8080:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - api
+volumes:
+  postgres_data:

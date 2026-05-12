@@ -1,0 +1,15 @@
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+DROP TABLE IF EXISTS payment_sessions, sale_details, sales, purchase_details, purchases, expenses, products, categories, suppliers, customers, users CASCADE;
+CREATE TABLE users(id SERIAL PRIMARY KEY,nombre VARCHAR(120) NOT NULL,username VARCHAR(80) UNIQUE NOT NULL,password_hash TEXT NOT NULL,role VARCHAR(20) NOT NULL CHECK(role IN('admin','operador')),activo BOOLEAN DEFAULT true,created_at TIMESTAMP DEFAULT now(),updated_at TIMESTAMP DEFAULT now());
+CREATE TABLE categories(id SERIAL PRIMARY KEY,nombre VARCHAR(80) UNIQUE NOT NULL,descripcion TEXT,created_at TIMESTAMP DEFAULT now(),updated_at TIMESTAMP DEFAULT now());
+CREATE TABLE suppliers(id SERIAL PRIMARY KEY,nombre VARCHAR(120) NOT NULL,nit VARCHAR(30),telefono VARCHAR(30),direccion TEXT,email VARCHAR(120),created_at TIMESTAMP DEFAULT now(),updated_at TIMESTAMP DEFAULT now());
+CREATE TABLE customers(id SERIAL PRIMARY KEY,nombre VARCHAR(120) NOT NULL,telefono VARCHAR(30),direccion TEXT,created_at TIMESTAMP DEFAULT now());
+CREATE TABLE products(id SERIAL PRIMARY KEY,codigo VARCHAR(50) UNIQUE,nombre VARCHAR(150) NOT NULL,category_id INT REFERENCES categories(id),unidad VARCHAR(30) DEFAULT 'unidad',precio_compra NUMERIC(12,2) DEFAULT 0,precio_venta NUMERIC(12,2) NOT NULL,stock NUMERIC(12,2) DEFAULT 0,stock_minimo NUMERIC(12,2) DEFAULT 5,fecha_vencimiento DATE,created_at TIMESTAMP DEFAULT now(),updated_at TIMESTAMP DEFAULT now());
+CREATE TABLE purchases(id SERIAL PRIMARY KEY,supplier_id INT REFERENCES suppliers(id),fecha TIMESTAMP DEFAULT now(),total NUMERIC(12,2) NOT NULL,user_id INT REFERENCES users(id));
+CREATE TABLE purchase_details(id SERIAL PRIMARY KEY,purchase_id INT REFERENCES purchases(id) ON DELETE CASCADE,product_id INT REFERENCES products(id),cantidad NUMERIC(12,2) NOT NULL,precio_unitario NUMERIC(12,2) NOT NULL,subtotal NUMERIC(12,2) NOT NULL);
+CREATE TABLE sales(id SERIAL PRIMARY KEY,customer_id INT REFERENCES customers(id),fecha TIMESTAMP DEFAULT now(),total NUMERIC(12,2) NOT NULL,pago NUMERIC(12,2) DEFAULT 0,cambio NUMERIC(12,2) DEFAULT 0,payment_method VARCHAR(15) NOT NULL DEFAULT 'efectivo' CHECK(payment_method IN('efectivo','qr')),qr_payload TEXT,user_id INT REFERENCES users(id));
+CREATE TABLE sale_details(id SERIAL PRIMARY KEY,sale_id INT REFERENCES sales(id) ON DELETE CASCADE,product_id INT REFERENCES products(id),cantidad NUMERIC(12,2) NOT NULL,precio_unitario NUMERIC(12,2) NOT NULL,subtotal NUMERIC(12,2) NOT NULL);
+CREATE TABLE payment_sessions(id UUID PRIMARY KEY DEFAULT gen_random_uuid(),total NUMERIC(12,2) NOT NULL,status VARCHAR(20) NOT NULL DEFAULT 'pendiente' CHECK(status IN('pendiente','pagado','cancelado')),created_at TIMESTAMP DEFAULT now(),paid_at TIMESTAMP);
+
+CREATE TABLE expenses(id SERIAL PRIMARY KEY,concepto VARCHAR(150) NOT NULL,monto NUMERIC(12,2) NOT NULL,fecha DATE DEFAULT current_date,descripcion TEXT,created_at TIMESTAMP DEFAULT now(),updated_at TIMESTAMP DEFAULT now());
+CREATE INDEX idx_products_nombre ON products(nombre); CREATE INDEX idx_sales_fecha ON sales(fecha); CREATE INDEX idx_purchases_fecha ON purchases(fecha);

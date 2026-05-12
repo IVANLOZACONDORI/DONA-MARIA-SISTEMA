@@ -1,0 +1,6 @@
+const db=require('../config/db');
+const allowed={categories:['nombre','descripcion'], suppliers:['nombre','nit','telefono','direccion','email'], customers:['nombre','telefono','direccion'], expenses:['concepto','monto','fecha','descripcion']};
+exports.list=(table)=>async(req,res)=>{ const q=req.query.q||''; const col=table==='expenses'?'concepto':'nombre'; const r=await db.query(`select * from ${table} where cast(${col} as text) ilike $1 order by id desc limit 200`,[`%${q}%`]); res.json(r.rows); };
+exports.create=(table)=>async(req,res)=>{ const fields=allowed[table]; const vals=fields.map(f=>req.body[f]??null); const cols=fields.join(','); const ph=fields.map((_,i)=>`$${i+1}`).join(','); const r=await db.query(`insert into ${table}(${cols}) values(${ph}) returning *`,vals); res.status(201).json(r.rows[0]); };
+exports.update=(table)=>async(req,res)=>{ const fields=allowed[table]; const sets=fields.map((f,i)=>`${f}=$${i+1}`).join(','); const vals=fields.map(f=>req.body[f]??null); vals.push(req.params.id); const r=await db.query(`update ${table} set ${sets}, updated_at=now() where id=$${vals.length} returning *`,vals); if(!r.rowCount)return res.status(404).json({message:'No encontrado'}); res.json(r.rows[0]); };
+exports.remove=(table)=>async(req,res)=>{ await db.query(`delete from ${table} where id=$1`,[req.params.id]); res.status(204).end(); };
